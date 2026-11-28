@@ -195,17 +195,18 @@ def publish_step(step, metrics, valve, route, recorder):
         "route_mode": route.route_mode if mode == "katup" else "DISABLED",
         "route_totals": route.route_totals,
         "target_fraction": route.target_fraction,
-        "last_action": valve.last_action if mode == "katup" else "Lampu tetap 40 / 3 / 47 detik",
+        "last_action": valve.last_action if mode == "katup" else "Fixed-time signal: 40 s green / 3 s yellow / 47 s red",
         "failed_reroutes": route.failed_reroutes,
     })
     if control["mode"] != last_mode:
-        record_event("control", "Proteksi spillback aktif" if valve.mode == "KATUP_ACTIVE" else "Lampu adaptif mengikuti antrean", step)
+        record_event("control", "Spillback guard active (KATUP_ACTIVE)" if valve.mode == "KATUP_ACTIVE" else "Adaptive queue-aware signal control", step)
         last_mode = control["mode"]
     if route.reroute_counter > last_rerouted:
-        record_event("route", f"{route.reroute_counter - last_rerouted} kendaraan menerima rute alternatif", step, total=route.reroute_counter)
+        diverted = route.reroute_counter - last_rerouted
+        record_event("route", f"{diverted} {'vehicle' if diverted == 1 else 'vehicles'} diverted to bypass (Virtual VMS)", step, total=route.reroute_counter)
         last_rerouted = route.reroute_counter
     if metrics["spillback"] and not last_data.get("metrics", {}).get("observer", {}).get("spillback"):
-        record_event("spillback", "Antrean galian mencapai 90% ruas menuju simpang", step)
+        record_event("spillback", "Spillback alert: bottleneck queue reached 90% toward Junction J1", step)
     if step % 5 == 0 or step <= 2:
         series.append({
             "time": step, "downstream": metrics["veh_count"],

@@ -12,15 +12,17 @@ import time
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from katup_scenario import CASE_DIR, build_scenario, case_metadata
 
 ROOT=Path(__file__).resolve().parents[1]
 STATE=Path(os.environ['KATUP_STATE'])
-AUTH=json.loads((STATE/'credentials.json').read_text())
+STATE.mkdir(parents=True, exist_ok=True)
+AUTH=json.loads((STATE/'credentials.json').read_text()) if (STATE/'credentials.json').exists() else {}
 PUBLIC_MODE=os.environ.get('KATUP_PUBLIC_MODE','0') == '1'
 STANDALONE=os.environ.get('KATUP_STANDALONE','0') == '1'
+FRONTEND_ORIGINS={value.strip().rstrip('/') for value in os.environ.get('KATUP_FRONTEND_ORIGINS','').split(',') if value.strip()}
 sessions=set()
 attempts={}
 lock=asyncio.Lock()
@@ -64,7 +66,7 @@ async def simulation_running():
 def origin_allowed(ws):
     origin = ws.headers.get('origin', '')
     host = ws.headers.get('host', '')
-    return origin in {f'https://{host}', f'http://{host}'}
+    return origin.rstrip('/') in FRONTEND_ORIGINS or origin in {f'https://{host}', f'http://{host}'}
 
 async def stop():
     global proc, proc_log, scenario
@@ -94,20 +96,38 @@ app=FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.middleware('http')
 async def authenticate(request, call_next):
+    origin=request.headers.get('origin','').rstrip('/')
+    own_origins={str(request.base_url).rstrip('/')}
+    allowed_origins=own_origins|FRONTEND_ORIGINS
+    if request.method == 'OPTIONS':
+        if origin and origin not in allowed_origins:
+            return JSONResponse({'error':'Origin not allowed'}, status_code=403)
+        response=Response(status_code=204)
+        if origin:
+            response.headers['Access-Control-Allow-Origin']=origin
+            response.headers['Access-Control-Allow-Credentials']='true'
+            response.headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS'
+            response.headers['Access-Control-Allow-Headers']='Content-Type'
+            response.headers['Vary']='Origin'
+        return response
     if request.url.path != '/login' and not authorized(request):
         return RedirectResponse('/login', status_code=303)
     if request.method == 'POST' and request.url.path != '/login':
-        if request.headers.get('origin') != str(request.base_url).rstrip('/'):
-            return JSONResponse({'error':'Origin tidak diizinkan'}, status_code=403)
+        if origin not in allowed_origins:
+            return JSONResponse({'error':'Origin not allowed'}, status_code=403)
     response=await call_next(request)
     response.headers['Cache-Control']='no-store'
     response.headers['X-Frame-Options']='SAMEORIGIN'
     response.headers['X-Content-Type-Options']='nosniff'
+    if origin in allowed_origins:
+        response.headers['Access-Control-Allow-Origin']=origin
+        response.headers['Access-Control-Allow-Credentials']='true'
+        response.headers['Vary']='Origin'
     return response
 
 @app.get('/login')
 async def login_page():
-    return HTMLResponse('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Masuk · KATUP</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 75% 0,#16445a,#07131f 55%);color:#eaf6f4;font:16px system-ui;padding:20px}.box{width:min(420px,100%);padding:30px;border:1px solid #214052;border-radius:22px;background:rgba(14,33,48,.94);box-shadow:0 24px 80px #0006}.logo{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#55e6c1,#2ba6c5);color:#05202a;font-size:22px;font-weight:900;margin-bottom:20px}h1{margin:0;font-size:27px}p{color:#8fa9b2;margin:8px 0 24px}label{display:block;font-size:12px;color:#b8d3d4;margin:14px 0 6px}input,button{display:block;width:100%;padding:13px;border-radius:12px;font:inherit}input{border:1px solid #315268;background:#091b29;color:#eaf6f4}button{margin-top:20px;border:0;background:#55e6c1;color:#05202a;font-weight:800;cursor:pointer}</style><main class="box"><div class="logo">K</div><h1>KATUP Traffic Control</h1><p>Dashboard simulasi antrean dan pengaturan rute berbasis SUMO + TraCI.</p><form method="post"><label>Nama pengguna</label><input name="username" autocomplete="username" required><label>Kata sandi</label><input name="password" type="password" autocomplete="current-password" required><button>Masuk ke dashboard</button></form></main>''')
+    return HTMLResponse('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign In · KATUP</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 75% 0,#16445a,#07131f 55%);color:#eaf6f4;font:16px system-ui;padding:20px}.box{width:min(420px,100%);padding:30px;border:1px solid #214052;border-radius:22px;background:rgba(14,33,48,.94);box-shadow:0 24px 80px #0006}.logo{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#55e6c1,#2ba6c5);color:#05202a;font-size:22px;font-weight:900;margin-bottom:20px}h1{margin:0;font-size:27px}p{color:#8fa9b2;margin:8px 0 24px}label{display:block;font-size:12px;color:#b8d3d4;margin:14px 0 6px}input,button{display:block;width:100%;padding:13px;border-radius:12px;font:inherit}input{border:1px solid #315268;background:#091b29;color:#eaf6f4}button{margin-top:20px;border:0;background:#55e6c1;color:#05202a;font-weight:800;cursor:pointer}</style><main class="box"><div class="logo">K</div><h1>KATUP Traffic Control</h1><p>Adaptive multi-agent traffic control dashboard powered by SUMO + TraCI.</p><form method="post"><label>Username</label><input name="username" autocomplete="username" required><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button>Sign in to dashboard</button></form></main>''')
 
 @app.post('/login')
 async def login(request:Request):
@@ -115,12 +135,12 @@ async def login(request:Request):
     ip=request.client.host
     now=time.time()
     recent=[t for t in attempts.get(ip,[]) if now-t<60]
-    if len(recent)>=10: return HTMLResponse('Coba lagi setelah satu menit.',429)
+    if len(recent)>=10: return HTMLResponse('Please try again in one minute.',429)
     fields=parse_qs((await request.body()).decode())
-    good=hmac.compare_digest(fields.get('username',[''])[0],AUTH['username']) and hmac.compare_digest(fields.get('password',[''])[0],AUTH['password'])
+    good=hmac.compare_digest(fields.get('username',[''])[0],AUTH.get('username', secrets.token_urlsafe(32))) and hmac.compare_digest(fields.get('password',[''])[0],AUTH.get('password', secrets.token_urlsafe(32)))
     if not good:
         attempts[ip]=recent+[now]
-        return HTMLResponse('Login gagal. <a href="/login">Kembali</a>',401)
+        return HTMLResponse('Invalid credentials. <a href="/login">Back</a>',401)
     token=secrets.token_urlsafe(32)
     sessions.add(token)
     response=RedirectResponse('/',303)
@@ -167,8 +187,8 @@ async def network():
 @app.post('/api/start/{mode}')
 async def start(mode:str, delay_ms:int=1000):
     global proc, proc_log, scenario
-    if delay_ms not in (100,200,1000): return JSONResponse({'error':'Kecepatan tidak dikenal'},400)
-    if mode not in ('baseline','katup'): return JSONResponse({'error':'Skenario tidak dikenal'},400)
+    if delay_ms not in (50,100,200,1000): return JSONResponse({'error':'Unknown playback speed'},400)
+    if mode not in ('baseline','katup'): return JSONResponse({'error':'Unknown scenario mode'},400)
     async with lock:
         await stop()
         (STATE/'scenario').write_text(mode)
@@ -194,7 +214,7 @@ async def start(mode:str, delay_ms:int=1000):
             scenario=mode
         else:
             result=await asyncio.to_thread(subprocess.run,['systemctl','--user','start','katup-simulation.service'])
-            if result.returncode: return JSONResponse({'error':'Gagal memulai layanan'},500)
+            if result.returncode: return JSONResponse({'error':'Failed to start simulation service'},500)
     return {'started':mode}
 
 @app.post('/api/stop')
@@ -204,7 +224,7 @@ async def stop_api():
 
 @app.get('/api/desktop')
 async def desktop():
-    if PUBLIC_MODE: return JSONResponse({'error':'SUMO-GUI detail dinonaktifkan pada mode publik'},403)
+    if PUBLIC_MODE: return JSONResponse({'error':'SUMO-GUI detail is disabled in public mode'},403)
     return {'password':AUTH['desktop_password']}
 
 
@@ -268,5 +288,6 @@ async def proxy(ws:WebSocket):
         writer.close()
         await writer.wait_closed()
 
-app.mount('/novnc',StaticFiles(directory=os.environ['KATUP_NOVNC']),name='novnc')
+if os.environ.get('KATUP_NOVNC') and Path(os.environ['KATUP_NOVNC']).exists():
+    app.mount('/novnc',StaticFiles(directory=os.environ['KATUP_NOVNC']),name='novnc')
 app.mount('/assets',StaticFiles(directory=ROOT/'deploy/assets'),name='assets')

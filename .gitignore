@@ -25,3 +25,7 @@ Thumbs.db
 *.key
 *.pass
 credentials.json
+
+# Local runtime state & raw outputs
+.runtime-new/
+output/
