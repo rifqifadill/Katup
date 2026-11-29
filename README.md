@@ -1,4 +1,4 @@
-# KATUP — Kendali Antrean Titik Urai Kemacetan Perkotaan
+# KATUP - Kendali Antrean Titik Urai Kemacetan Perkotaan
 
 **Adaptive Multi-Agent Traffic Control System Based on SUMO & TraCI Simulation**
 
