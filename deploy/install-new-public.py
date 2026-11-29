@@ -30,7 +30,7 @@ WorkingDirectory={ROOT}
 Environment=KATUP_PUBLIC_MODE=1
 Environment=KATUP_STANDALONE=1
 Environment=KATUP_STATE={STATE}
-Environment=KATUP_FRONTEND_ORIGINS=
+Environment=KATUP_FRONTEND_ORIGINS=https://katup.pages.dev
 Environment=SUMO_HOME=/usr/share/sumo
 Environment=PYTHONUNBUFFERED=1
 ExecStart={PYTHON} -m uvicorn deploy.server:app --host 127.0.0.1 --port 19020 --no-access-log

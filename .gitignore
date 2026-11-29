@@ -29,3 +29,4 @@ credentials.json
 # Local runtime state & raw outputs
 .runtime-new/
 output/
+*.zip

@@ -15,7 +15,7 @@ function socketUrl(path){const base=new URL(API_BASE||location.origin, location.
 function svgEl(tag, attrs={}) {const e=document.createElementNS(NS,tag); for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
 function setText(id, value){const e=$(id);if(e&&e.textContent!==String(value))e.textContent=value;}
 function fmt(v,d=0){return v===undefined||v===null||!Number.isFinite(Number(v))?'—':Number(v).toFixed(d);}
-function statusClass(el,status){el.textContent=status;el.className='status-chip '+(['ACTIVE','ADAPTIVE','KATUP_ACTIVE','VERIFIED','MONITORING','THROTTLING'].includes(status)?'active':status==='RISK'?'warn':'');}
+function statusClass(el,status){if(!el)return;el.textContent=status;el.className='status-chip '+(['ACTIVE','ADAPTIVE','KATUP_ACTIVE','VERIFIED','MONITORING','THROTTLING'].includes(status)?'active':status==='RISK'?'warn':'');}
 function polyline(points, cls, width){return svgEl('polyline',{points:points.map(([x,y])=>`${x},${-y}`).join(' '),class:cls,'stroke-width':width});}
 async function buildMap(){
   const r=await apiFetch('/api/network');if(!r.ok)throw Error('Network unavailable'); const net=await r.json();
@@ -79,7 +79,7 @@ function animate(now){
       const f=va&&vb?ratio:1;const x=p.x+(v.x-p.x)*f,y=p.y+(v.y-p.y)*f;
       const change=((v.angle-p.angle+540)%360)-180,angle=(p.angle||0)+change*f;
       const el=carNode(v);const index=[...id].reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length;
-      const color=v.rerouted?'#80ef95':palette[index];if(el.dataset.color!==color){el.style.color=color;el.dataset.color=color;}
+      const color=v.rerouted?'#00F5D4':palette[index];if(el.dataset.color!==color){el.style.color=color;el.dataset.color=color;}
       const radians=angle*Math.PI/180, length=v.length||4.6;
       const cx=x-Math.sin(radians)*length/2,cy=-y+Math.cos(radians)*length/2;
       const baseLength=el.dataset.kind==='truck'?8.5:el.dataset.kind==='van'?6:4.6;
@@ -102,10 +102,10 @@ function chart(id,sets,colors,maxValue){
 }
 function renderCharts(t){const h=t.series||[],revision=`${t.run_id}:${h.at(-1)?.time}:${h.length}`;if(revision===lastSeriesTime)return;lastSeriesTime=revision;
   chart('queueChart',[h.map(x=>x.downstream),h.map(x=>x.upstream)],['#ffad6b','#ff758f']);
-  chart('speedChart',[h.map(x=>x.downstream>0?x.speed:null)],['#6ed7ff'],60);setText('chartTime',`${fmt(h.at(-1)?.time)} s`);
+  chart('speedChart',[h.map(x=>x.downstream>0?x.speed:null)],['#1E4FB8'],60);setText('chartTime',`${fmt(h.at(-1)?.time)} s`);
 }
 function renderEvents(t){const events=(t.events||[]).slice().reverse(),signature=JSON.stringify(events);if(signature===lastEvents)return;lastEvents=signature;
-  $('events').replaceChildren();if(!events.length){setText('events','No agent events recorded in this session yet.');return;}
+  $('events').replaceChildren();if(!events.length){setText('events','No agent events yet. Press Start Simulation to observe live decisions.');return;}
   for(const e of events){const row=document.createElement('div');row.className='event';const time=document.createElement('b'),message=document.createElement('span');time.textContent=`${e.time}s`;message.textContent=e.message;row.append(time,message);$('events').append(row);}
 }
 function renderComparison(c){const sig=JSON.stringify(c);if(sig===lastComparison)return;lastComparison=sig;
@@ -117,8 +117,8 @@ function renderComparison(c){const sig=JSON.stringify(c);if(sig===lastComparison
   if(!comparable){if(panel)panel.hidden=true;return;}
   if(panel)panel.hidden=false;
   const bw=bs.avg_waitingTime,kw=ks.avg_waitingTime,bd=bs.avg_duration,kd=ks.avg_duration;
-  function bars(baseId,controlId,a,b){const max=Math.max(a,b,1);$(baseId).style.width=`${a/max*100}%`;$(controlId).style.width=`${b/max*100}%`;}
-  function delta(id,a,b){const pct=a?(b-a)/a*100:0;setText(id,`${pct>=0?'+':''}${fmt(pct,1)}%`);$(id).style.color=b>a?'var(--red)':'var(--mint)';}
+  function bars(baseId,controlId,a,b){const max=Math.max(a,b,1);if($(baseId))$(baseId).style.width=`${a/max*100}%`;if($(controlId))$(controlId).style.width=`${b/max*100}%`;}
+  function delta(id,a,b){const pct=a?(b-a)/a*100:0;setText(id,`${pct>=0?'+':''}${fmt(pct,1)}%`);if($(id))$(id).style.color=b>a?'#dc2626':'#059669';}
   setText('waitCompare',`${fmt(bw,1)} s → ${fmt(kw,1)} s`);setText('durationCompare',`${fmt(bd,1)} s → ${fmt(kd,1)} s`);
   delta('waitDelta',bw,kw);delta('durationDelta',bd,kd);bars('baseWaitBar','waitBar',bw,kw);bars('baseDurationBar','durationBar',bd,kd);
   const tripGain=bs.completed_trips?((ks.completed_trips-bs.completed_trips)/bs.completed_trips*100):0;
@@ -149,7 +149,7 @@ function render(t){const m=t.metrics||{},d=m.downstream||{},u=m.upstream||{},ctr
   setText('agentAction',ctrl.last_action||'Start simulation to inspect live agent actions.');
   const signal=$('signal-light');if(signal)signal.style.fill=green?'#80ef95':yellow?'#ffd269':'#ff758f';
   $('lights').innerHTML=`<i class="light ${!green&&!yellow?'red':''}"></i><i class="light ${yellow?'yellow':''}"></i><i class="light ${green?'green':''}"></i>`;
-  if(t.public_mode){$('desktop').hidden=true;setText('connection','Live · SUMO + TraCI (1 Hz WebSocket)');}
+  if(t.public_mode){$('desktop').hidden=true;setText('connection','Live Telemetry · Eclipse SUMO + Python TraCI · Urban Bottleneck Corridor');}
   renderCharts(t);renderEvents(t);renderComparison(state.comparison);$('stop').disabled=!t.running;
 }
 function accept(payload){const t=payload.telemetry||{};const run=t.run_id||`${t.scenario}`;
@@ -164,3 +164,26 @@ async function command(path){$('start').disabled=true;if(path.includes('/api/sta
 $('start').onclick=()=>command(`/api/start/${$('mode').value}?delay_ms=${$('speed').value}`);$('stop').onclick=()=>command('/api/stop');
 $('desktop').onclick=()=>{const base=new URL(API_BASE||location.origin,location.href);const port=base.port||({'https:':'443','http:':'80'}[base.protocol]||'');$('desktopModal').hidden=false;$('desktopFrame').src=`${base.origin}/novnc/vnc.html?host=${base.hostname}&port=${port}&path=websockify&resize=scale`;};$('closeDesktop').onclick=()=>{$('desktopModal').hidden=true;$('desktopFrame').src='';};
 buildMap().catch(()=>setText('mapSub','Failed to load corridor map. Reload page.'));chooseView(innerWidth<621?'bottleneck':'corridor');refresh();connectStream();setInterval(()=>{if(!stream||stream.readyState!==WebSocket.OPEN)refresh();},4000);requestAnimationFrame(animate);
+
+// Quick Action Handlers
+function initQuickActions() {
+  const quickStart = $('heroQuickStart');
+  if (quickStart) quickStart.onclick = () => {
+    const stage = $('simulationStage');
+    if (stage) stage.scrollIntoView({ behavior: 'smooth' });
+    $('start').click();
+  };
+  const quickScroll = $('heroQuickScroll');
+  if (quickScroll) quickScroll.onclick = () => {
+    const comp = $('evaluationBenchmark') || $('comparison');
+    if (comp) {
+      if (comp.hidden) comp.hidden = false;
+      comp.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initQuickActions);
+} else {
+  initQuickActions();
+}
