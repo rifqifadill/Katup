@@ -50,6 +50,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -860,6 +864,7 @@ details p {
 
 .view-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -914,17 +919,21 @@ details p {
 
 .map-caption {
   position: absolute;
-  top: 10px;
+  top: auto;
+  bottom: 10px;
   left: 10px;
+  right: auto;
+  max-width: calc(100% - 20px);
   background: rgba(7, 11, 20, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 4px;
-  padding: 6px 12px;
+  padding: 5px 10px;
   font-size: 0.74rem;
   display: flex;
   align-items: center;
   gap: 8px;
   backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
 .map-caption b {
