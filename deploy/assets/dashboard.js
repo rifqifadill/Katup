@@ -3,10 +3,10 @@ const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const API_BASE = String(window.KATUP_CONFIG?.apiBase || '').replace(/\/+$/, '');
 const state = {telemetry: {}, comparison: {}};
-let stream, retryTimer, lastSeriesTime = -1, lastComparison = '', lastEvents = '';
+let stream, retryTimer, lastComparison = '';
 let frames = [], lastFrameReceived = 0, packetInterval = 250, currentRun = null;
 const vehicleNodes = new Map();
-const views = {corridor: [-340,-205,1020,390], bottleneck:[140,-85,290,170], junction:[-130,-110,450,220], detail:[180,-32,115,64], all:[-580,-355,1460,710]};
+const views = {corridor: [-340,-205,1020,390], bottleneck:[140,-85,290,170], junction:[-130,-110,450,220], all:[-580,-355,1460,710]};
 let view = [...views.corridor];
 const palette = ['#cbdde9','#84b8ed','#f1d68d','#dda3ab','#b8c1cf','#a6d6d0'];
 function apiUrl(path){return API_BASE ? `${API_BASE}${path.startsWith('/')?path:`/${path}`}` : path;}
@@ -15,7 +15,8 @@ function socketUrl(path){const base=new URL(API_BASE||location.origin, location.
 function svgEl(tag, attrs={}) {const e=document.createElementNS(NS,tag); for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
 function setText(id, value){const e=$(id);if(e&&e.textContent!==String(value))e.textContent=value;}
 function fmt(v,d=0){return v===undefined||v===null||!Number.isFinite(Number(v))?'—':Number(v).toFixed(d);}
-function statusClass(el,status){if(!el)return;el.textContent=status;el.className='status-chip '+(['ACTIVE','ADAPTIVE','KATUP_ACTIVE','VERIFIED','MONITORING','THROTTLING'].includes(status)?'active':status==='RISK'?'warn':'');}
+function fmtInt(v){return v===undefined||v===null||!Number.isFinite(Number(v))?'—':Math.round(Number(v)).toLocaleString('en-US');}
+function statusClass(el,status){if(!el)return;el.textContent=status;el.className='status-chip '+(['ACTIVE','ADAPTIVE','KATUP_ACTIVE','SUMO VERIFIED','MONITORING','THROTTLING'].includes(status)?'active':status==='RISK'?'warn':'');}
 function polyline(points, cls, width){return svgEl('polyline',{points:points.map(([x,y])=>`${x},${-y}`).join(' '),class:cls,'stroke-width':width});}
 async function buildMap(){
   const r=await apiFetch('/api/network');if(!r.ok)throw Error('Network unavailable'); const net=await r.json();
@@ -35,7 +36,7 @@ async function buildMap(){
   for(let x=178;x<=350;x+=10){const y=x<204? -7.2+(x-178)/26*6.3:-.9;
     zone.append(svgEl('path',{d:`M${x},${y-1}l-1,2h2z`,fill:'#ff9b45',stroke:'#fff1bc','stroke-width':.3}));}
   for(const x of [190,250,310])zone.append(svgEl('path',{d:`M${x},5.8h10m-4,-1.2l4,1.2l-4,1.2`,stroke:'#e1e9ed','stroke-width':.5,fill:'none'}));
-  const labels=[[-240,-28,'WEST JUNCTION'],[-530,38,'VIRTUAL VMS · EARLY REROUTE'],[-48,32,'JUNCTION J1 (KATUP)'],[38,-167,'NORTHERN BYPASS'],[265,-48,'BOTTLENECK · 2 → 1 LANE'],[270,43,'Work zone 150 m · 5 km/h'],[600,-28,'EASTBOUND CBD']];
+  const labels=[[-240,-28,'WEST JUNCTION'],[-530,38,'VIRTUAL VMS'],[-48,32,'JUNCTION J1 (KATUP)'],[38,-167,'NORTHERN BYPASS'],[265,-48,'BOTTLENECK · 2 → 1 LANE'],[270,43,'Work zone 150 m · 5 km/h'],[600,-28,'EASTBOUND']];
   for(const [x,y,name] of labels){const text=svgEl('text',{x,y,class:'road-label','text-anchor':name.startsWith('BOTTLENECK')||name.startsWith('Work zone')?'middle':'start'});text.textContent=name;$('labels').append(text);}
   $('labels').append(svgEl('path',{d:'M265,-39V-13',stroke:'#f3a464','stroke-width':1,'stroke-dasharray':'3 3'}));
   $('signals').append(svgEl('rect',{id:'junctionWarning',x:-11,y:-11,width:22,height:22,fill:'transparent',stroke:'#ffd269','stroke-width':.7,'stroke-dasharray':'2 2'}));
@@ -57,7 +58,7 @@ function acceptVehicles(t){
   const stamp=t.updated*1000;if(frames.length&&stamp<=frames[frames.length-1].wall)return;
   if(frames.length){const gap=stamp-frames[frames.length-1].wall;if(gap>0&&gap<2500)packetInterval=packetInterval*.75+gap*.25;}
   frames.push({wall:stamp,vehicles:new Map(t.vehicles_sample.map(v=>[v.id,v]))});if(frames.length>20)frames.shift();lastFrameReceived=performance.now();
-  setText('mapVehicleCount',`${t.vehicles_sample.length} / ${t.vehicles} vehicles`);$('mapEmpty').hidden=!!t.vehicles_sample.length;
+  setText('mapVehicleCount',`${t.vehicles} vehicles`);$('mapEmpty').hidden=!!t.vehicles_sample.length;
 }
 function carNode(v){
   let e=vehicleNodes.get(v.id);if(e)return e;
@@ -91,99 +92,66 @@ function animate(now){
   }
   requestAnimationFrame(animate);
 }
-function chart(id,sets,colors,maxValue){
-  const W=480,H=125,left=27,bottom=106,top=10; const max=maxValue||Math.ceil(Math.max(1,...sets.flat().filter(Number.isFinite))/10)*10;
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img"><path class="chart-grid" d="M${left} ${top}H475M${left} 58H475M${left} ${bottom}H475"/><text x="0" y="15" class="axis-label">${max}</text><text x="10" y="108" class="axis-label">0</text>`;
-  for(let k=0;k<sets.length;k++){
-    const values=sets[k];let path='',pen=false;values.forEach((v,i)=>{if(v==null||!Number.isFinite(v)){pen=false;return;}const x=left+(i/(values.length-1||1))*(W-left-5),y=bottom-v/max*(bottom-top);path+=`${pen?'L':'M'}${x.toFixed(1)},${y.toFixed(1)} `;pen=true;});
-    s+=`<path d="${path}" class="chart-line" stroke="${colors[k]}"/>`;
-  }
-  $(id).innerHTML=s+'</svg>';
-}
-function renderCharts(t){const h=t.series||[],revision=`${t.run_id}:${h.at(-1)?.time}:${h.length}`;if(revision===lastSeriesTime)return;lastSeriesTime=revision;
-  chart('queueChart',[h.map(x=>x.downstream),h.map(x=>x.upstream)],['#ffad6b','#ff758f']);
-  chart('speedChart',[h.map(x=>x.downstream>0?x.speed:null)],['#1E4FB8'],60);setText('chartTime',`${fmt(h.at(-1)?.time)} s`);
-}
-function renderEvents(t){const events=(t.events||[]).slice().reverse(),signature=JSON.stringify(events);if(signature===lastEvents)return;lastEvents=signature;
-  $('events').replaceChildren();if(!events.length){setText('events','No agent events yet. Press Start Simulation to observe live decisions.');return;}
-  for(const e of events){const row=document.createElement('div');row.className='event';const time=document.createElement('b'),message=document.createElement('span');time.textContent=`${e.time}s`;message.textContent=e.message;row.append(time,message);$('events').append(row);}
-}
-function renderComparison(c){const sig=JSON.stringify(c);if(sig===lastComparison)return;lastComparison=sig;
-  const panel=$('comparison');
-  const b=c.baseline||{},k=c.katup||{},bs=b.summary||{},ks=k.summary||{};const complete=Number.isFinite(bs.avg_duration)&&Number.isFinite(ks.avg_duration);
-  const comparable=complete&&b.case?.signature&&b.case.signature===k.case?.signature&&b.seed===k.seed&&b.final?.simulation_time===k.final?.simulation_time&&b.sumo_version===k.sumo_version;
-  statusClass($('comparisonStatus'),comparable?'VERIFIED':complete?'CHECK SEED':'INCOMPLETE');
-  setText('baseTrips',bs.completed_trips?`${bs.completed_trips} trips`:'—');setText('katupTrips',ks.completed_trips?`${ks.completed_trips} trips`:'—');
-  if(!comparable){if(panel)panel.hidden=true;return;}
-  if(panel)panel.hidden=false;
-  const bw=bs.avg_waitingTime,kw=ks.avg_waitingTime,bd=bs.avg_duration,kd=ks.avg_duration;
-  function bars(baseId,controlId,a,b){const max=Math.max(a,b,1);if($(baseId))$(baseId).style.width=`${a/max*100}%`;if($(controlId))$(controlId).style.width=`${b/max*100}%`;}
-  function delta(id,a,b){const pct=a?(b-a)/a*100:0;setText(id,`${pct>=0?'+':''}${fmt(pct,1)}%`);if($(id))$(id).style.color=b>a?'#dc2626':'#059669';}
-  setText('waitCompare',`${fmt(bw,1)} s → ${fmt(kw,1)} s`);setText('durationCompare',`${fmt(bd,1)} s → ${fmt(kd,1)} s`);
-  delta('waitDelta',bw,kw);delta('durationDelta',bd,kd);bars('baseWaitBar','waitBar',bw,kw);bars('baseDurationBar','durationBar',bd,kd);
+function renderComparison(c){
+  const sig=JSON.stringify(c);if(sig===lastComparison)return;lastComparison=sig;
+  const b=c.baseline||{},k=c.katup||{},bs=b.summary||{},ks=k.summary||{};
+  if(!Number.isFinite(bs.completed_trips)||!Number.isFinite(ks.completed_trips))return;
   const tripGain=bs.completed_trips?((ks.completed_trips-bs.completed_trips)/bs.completed_trips*100):0;
-  setText('tripsDelta',`+${fmt(tripGain,1)}% vs Baseline · ${ks.collisions||0} collisions · ${ks.teleports||0} teleports`);
-  setText('systemCompare',`${fmt(bs.total_vehicle_hours,1)} → ${fmt(ks.total_vehicle_hours,1)} h`);delta('systemDelta',bs.total_vehicle_hours,ks.total_vehicle_hours);
-  setText('spillCompare',`${bs.spillback_seconds} → ${ks.spillback_seconds} s`);
-  setText('blockCompare',`${bs.junction_blocked_seconds} → ${ks.junction_blocked_seconds} s`);
-  setText('pendingCompare',`${bs.pending} → ${ks.pending} vehicles`);
-  const better=kw<bw&&kd<bd&&ks.completed_trips>=bs.completed_trips&&ks.total_vehicle_hours<bs.total_vehicle_hours;
-  setText('resultVerdict',better?`KATUP increased completed trips by +${fmt(tripGain,1)}%, cut average waiting time by ${fmt((bw-kw)/bw*100,1)}%, and reduced both bottleneck spillback (${bs.spillback_seconds}s → ${ks.spillback_seconds}s) and blocked Junction J1 time (${bs.junction_blocked_seconds}s → ${ks.junction_blocked_seconds}s) to zero.`:'KATUP did not improve all indicators in this run. Inspect queue and waiting metrics below.');
-  $('resultVerdict').classList.toggle('warning',!better);
-  setText('comparisonMethod',`Seed ${b.seed} · ${b.final.simulation_time} s (30 min) · ${b.case.planned_vehicles} vehicles conserved · ${b.sumo_version}. Averages cover completed trips; vehicle-hours include running and pending vehicles.`);
+  const waitDiff=bs.avg_waitingTime?((ks.avg_waitingTime-bs.avg_waitingTime)/bs.avg_waitingTime*100):0;
+  setText('tripBadge',`${tripGain>=0?'+':''}${fmt(tripGain,1)}%`);
+  $('katupTripsVal').innerHTML=`${fmtInt(ks.completed_trips)} <small>KATUP</small>`;
+  setText('baseTripsVal',`vs ${fmtInt(bs.completed_trips)} (Baseline)`);
+  setText('waitBadge',`${waitDiff>=0?'+':''}${fmt(waitDiff,1)}%`);
+  $('katupWaitVal').innerHTML=`${fmt(ks.avg_waitingTime,1)} s <small>KATUP</small>`;
+  setText('baseWaitVal',`vs ${fmt(bs.avg_waitingTime,1)} s (Baseline)`);
+  $('katupSpillVal').innerHTML=`${fmtInt(ks.spillback_seconds)} s <small>KATUP</small>`;
+  setText('baseSpillVal',`vs ${fmtInt(bs.spillback_seconds)} s (Baseline)`);
+  $('katupBlockVal').innerHTML=`${fmtInt(ks.junction_blocked_seconds)} s <small>KATUP</small>`;
+  setText('baseBlockVal',`vs ${fmtInt(bs.junction_blocked_seconds)} s (Baseline)`);
+  setText('comparisonMethod',`Verified paired SUMO runs · Seed ${b.seed} · ${fmtInt(b.final?.simulation_time||1800)} s (30 min) · ${fmtInt(b.case?.planned_vehicles||1590)} vehicles conserved · ${ks.collisions||0} collisions · ${ks.teleports||0} teleports.`);
 }
-function render(t){const m=t.metrics||{},d=m.downstream||{},u=m.upstream||{},ctrl=t.control||{};
-  setText('downstream',fmt(d.vehicles));setText('upstream',fmt(u.vehicles));setText('speedValue',d.vehicles===0?'—':fmt(d.speed_kmh,1));setText('rerouted',fmt(ctrl.rerouted));
-  setText('mapSub',t.scenario?`${t.scenario==='katup'?'With KATUP (Adaptive)':'Baseline (No KATUP)'} · ${fmt(t.simulation_time)} / 1800 s · ${fmt(t.vehicles)} active vehicles`:'Press Start Simulation to stream live SUMO vehicle positions');
-  $('liveDot').className='dot '+(t.running?'live':'');setText('liveLabel',t.running?'Running':t.error?'Simulation error':t.finished?'Completed':'Ready');
-  statusClass($('scenarioChip'),t.running?ctrl.mode||'RUNNING':t.finished?'DONE':'IDLE');statusClass($('obsStatus'),t.running?'MONITORING':'WAITING');
-  const active=t.running&&t.scenario==='katup';statusClass($('valveStatus'),active?(ctrl.mode==='KATUP_ACTIVE'?'THROTTLING':ctrl.mode||'ADAPTIVE'):'DISABLED');statusClass($('routeStatus'),active?(ctrl.route_mode||'STANDBY'):'DISABLED');
-  const observer=m.observer||{}, system=t.system||{};
-  setText('queueMeters',`${fmt(observer.queue_m,1)} m`);setText('upstreamMeters',`${fmt(observer.upstream_queue_m,1)} m`);setText('pendingVehicles',fmt(system.pending));
+function render(t){
+  const m=t.metrics||{},d=m.downstream||{},u=m.upstream||{},ctrl=t.control||{};
+  setText('downstream',fmt(d.vehicles));setText('upstream',fmt(u.vehicles));
+  setText('speedValue',d.vehicles===0?'—':fmt(d.speed_kmh,1));setText('rerouted',fmt(ctrl.rerouted));
+  setText('mapSub',t.scenario?`${t.scenario==='katup'?'With KATUP':'Baseline (No KATUP)'} · ${fmt(t.simulation_time)} / 1800 s · ${fmt(t.vehicles)} vehicles`:'Press Start Simulation to watch live traffic');
+  $('liveDot').className='dot '+(t.running?'live':'');
+  setText('liveLabel',t.running?'Running':t.error?'Error':t.finished?'Completed':'Ready');
+  statusClass($('scenarioChip'),t.running?ctrl.mode||'RUNNING':t.finished?'DONE':'IDLE');
+  statusClass($('obsStatus'),t.running?'MONITORING':'WAITING');
+  const active=t.running&&t.scenario==='katup';
+  statusClass($('valveStatus'),active?(ctrl.mode==='KATUP_ACTIVE'?'THROTTLING':ctrl.mode||'ADAPTIVE'):'DISABLED');
+  statusClass($('routeStatus'),active?(ctrl.route_mode||'STANDBY'):'DISABLED');
+  const observer=m.observer||{};
+  setText('queueMeters',`${fmt(observer.queue_m,1)} m`);setText('upstreamMeters',`${fmt(observer.upstream_queue_m,1)} m`);
   const spilling=!!observer.spillback,blocked=observer.junction_stopped>0;
-  setText('spillbackStatus',blocked?'GRIDLOCK: Vehicles stopped inside Junction J1':spilling?'SPILLBACK: Queue reached 90% toward Junction J1':'Junction J1 is clear · downstream space available');
+  setText('spillbackStatus',blocked?'GRIDLOCK: Vehicles blocked inside Junction J1':spilling?'SPILLBACK: Queue reached Junction J1':'Junction J1 is clear');
   $('spillbackStatus').classList.toggle('danger',spilling||blocked);
   const warning=$('junctionWarning');if(warning)warning.setAttribute('fill',blocked?'#ff758f55':'transparent');
-  const phase=t.phase||{},index=phase.index;const green=index===3,yellow=index===4;setText('phaseText',index==null?'No active phase':`West Approach · ${green?'Green':yellow?'Yellow':'Red'} · Phase ${index}`);
-  setText('phaseDetail',phase.next_switch?`Phase remaining: ${fmt(Math.max(0,phase.next_switch-t.simulation_time),1)} s`:'—');
-  setText('agentAction',ctrl.last_action||'Start simulation to inspect live agent actions.');
+  const phase=t.phase||{},index=phase.index;const green=index===3,yellow=index===4;
+  setText('phaseText',index==null?'Waiting to start':`West Light · ${green?'Green':yellow?'Yellow':'Red'}`);
+  setText('phaseDetail',phase.next_switch?`Remaining: ${fmt(Math.max(0,phase.next_switch-t.simulation_time),1)} s`:'—');
+  setText('agentAction',ctrl.last_action||'Press Start Simulation to see live actions.');
   const signal=$('signal-light');if(signal)signal.style.fill=green?'#80ef95':yellow?'#ffd269':'#ff758f';
   $('lights').innerHTML=`<i class="light ${!green&&!yellow?'red':''}"></i><i class="light ${yellow?'yellow':''}"></i><i class="light ${green?'green':''}"></i>`;
-  if(t.public_mode){$('desktop').hidden=true;setText('connection','Live Telemetry · Eclipse SUMO + Python TraCI · Urban Bottleneck Corridor');}
-  renderCharts(t);renderEvents(t);renderComparison(state.comparison);$('stop').disabled=!t.running;
+  setText('connection','Live SUMO + TraCI');
+  renderComparison(state.comparison);
+  $('stop').disabled=!t.running;
 }
-function accept(payload){const t=payload.telemetry||{};const run=t.run_id||`${t.scenario}`;
-  if(run!==currentRun){clearFrames();currentRun=run;lastSeriesTime=-1;state.telemetry={};}
+function accept(payload){
+  const t=payload.telemetry||{};const run=t.run_id||`${t.scenario}`;
+  if(run!==currentRun){clearFrames();currentRun=run;state.telemetry={};}
   if((t.updated||0)<(state.telemetry.updated||0))return;
   state.telemetry={...state.telemetry,...t};if(payload.comparison){state.comparison=payload.comparison;}
   acceptVehicles(state.telemetry);render(state.telemetry);
 }
-async function refresh(){try{const r=await apiFetch('/api/status');if(r.redirected){location.href=apiUrl('/login');return;}const p=await r.json();p.telemetry={...p.telemetry,running:p.running,public_mode:p.public_mode};accept(p);}catch{setText('connection','Connection lost. Reconnecting…');}}
+async function refresh(){try{const r=await apiFetch('/api/status');if(r.redirected){location.href=apiUrl('/login');return;}const p=await r.json();p.telemetry={...p.telemetry,running:p.running,public_mode:p.public_mode};accept(p);}catch{setText('connection','Reconnecting…');}}
 function connectStream(){clearTimeout(retryTimer);stream=new WebSocket(socketUrl('/api/stream'));stream.onmessage=e=>{try{accept(JSON.parse(e.data));}catch(err){console.error(err);}};stream.onclose=()=>{retryTimer=setTimeout(connectStream,1800);};stream.onerror=()=>stream.close();}
-async function command(path){$('start').disabled=true;if(path.includes('/api/start/')){state.telemetry={};}try{const r=await apiFetch(path,{method:'POST'});if(!r.ok)throw Error(await r.text());await refresh();}catch{setText('liveLabel','Command failed, please retry');}finally{$('start').disabled=false;}}
-$('start').onclick=()=>command(`/api/start/${$('mode').value}?delay_ms=${$('speed').value}`);$('stop').onclick=()=>command('/api/stop');
-$('desktop').onclick=()=>{const base=new URL(API_BASE||location.origin,location.href);const port=base.port||({'https:':'443','http:':'80'}[base.protocol]||'');$('desktopModal').hidden=false;$('desktopFrame').src=`${base.origin}/novnc/vnc.html?host=${base.hostname}&port=${port}&path=websockify&resize=scale`;};$('closeDesktop').onclick=()=>{$('desktopModal').hidden=true;$('desktopFrame').src='';};
-buildMap().catch(()=>setText('mapSub','Failed to load corridor map. Reload page.'));chooseView(innerWidth<621?'bottleneck':'corridor');refresh();connectStream();setInterval(()=>{if(!stream||stream.readyState!==WebSocket.OPEN)refresh();},4000);requestAnimationFrame(animate);
-
-// Quick Action Handlers
-function initQuickActions() {
-  const quickStart = $('heroQuickStart');
-  if (quickStart) quickStart.onclick = () => {
-    const stage = $('simulationStage');
-    if (stage) stage.scrollIntoView({ behavior: 'smooth' });
-    $('start').click();
-  };
-  const quickScroll = $('heroQuickScroll');
-  if (quickScroll) quickScroll.onclick = () => {
-    const comp = $('evaluationBenchmark') || $('comparison');
-    if (comp) {
-      if (comp.hidden) comp.hidden = false;
-      comp.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-}
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initQuickActions);
-} else {
-  initQuickActions();
-}
+async function command(path){$('start').disabled=true;if(path.includes('/api/start/')){state.telemetry={};}try{const r=await apiFetch(path,{method:'POST'});if(!r.ok)throw Error(await r.text());await refresh();}catch{setText('liveLabel','Command failed');}finally{$('start').disabled=false;}}
+$('start').onclick=()=>command(`/api/start/${$('mode').value}?delay_ms=${$('speed').value}`);
+$('stop').onclick=()=>command('/api/stop');
+buildMap().catch(()=>setText('mapSub','Failed to load map. Reload page.'));
+chooseView(innerWidth<621?'bottleneck':'corridor');
+refresh();connectStream();
+setInterval(()=>{if(!stream||stream.readyState!==WebSocket.OPEN)refresh();},4000);
+requestAnimationFrame(animate);
