@@ -614,6 +614,7 @@ body {
    SCENARIO BRIEF
    ========================================================================== */
 .scenario-brief {
+  display: block;
   margin-bottom: 24px;
 }
 
@@ -1754,9 +1755,21 @@ details p {
     align-items: stretch;
     gap: 4px;
   }
+  .top-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .top-actions > * {
+    flex: none !important;
+    width: 100%;
+  }
   .select {
     width: 100%;
     max-width: 100%;
+  }
+  .chart svg {
+    max-width: 100%;
+    overflow: hidden;
   }
   .map-wrap {
     height: 300px;
