@@ -1641,25 +1641,25 @@ details p {
 
 @media (max-width: 1024px) {
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .grid-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .kpis {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .compare-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .benchmark-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .section-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .scenario-compare-cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .topbar-nav {
     display: none;
@@ -1667,20 +1667,110 @@ details p {
 }
 
 @media (max-width: 640px) {
+  html, body {
+    overflow-x: hidden;
+  }
   .shell {
-    padding: 16px 16px 40px;
+    padding: 12px 12px 36px;
+    max-width: 100%;
   }
   .topbar-inner {
-    padding: 12px 16px;
+    padding: 10px 12px;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    min-width: 0;
+    gap: 8px;
+  }
+  .brand h1 {
+    font-size: 1.2rem;
+  }
+  .brand small {
+    font-size: 0.68rem;
+  }
+  .nav-status-badge {
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+  }
+  .connection-line {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .hero-copy {
-    padding: 24px;
+    padding: 18px;
+    min-width: 0;
   }
   .hero-copy h2 {
-    font-size: 1.7rem;
+    font-size: 1.55rem;
+  }
+  .hero-actions {
+    flex-wrap: wrap;
+  }
+  .hero-btn {
+    flex: 1 1 140px;
+    padding: 10px 14px;
+    font-size: 0.84rem;
+  }
+  .rail-item {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .hero-visual {
+    padding: 12px;
+    min-width: 0;
+  }
+  .hero-visual img {
+    height: 200px;
+  }
+  .hero-visual-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .card {
+    padding: 16px;
+    min-width: 0;
+  }
+  .simulation-stage-wrapper {
+    padding: 12px;
+  }
+  .stage-badge-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .stage-badge-left {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .control-group {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .map-wrap {
+    height: 300px;
+  }
+  .map-caption {
+    font-size: 0.68rem;
+    padding: 4px 8px;
+  }
+  .verdict-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .footer-left {
+    flex-wrap: wrap;
   }
   .hero-telemetry-strip {
     grid-template-columns: 1fr;
