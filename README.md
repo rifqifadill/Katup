@@ -1,99 +1,53 @@
-# KATUP - Kendali Antrean Titik Urai Kemacetan Perkotaan
+# KATUP — Kendali Antrean Titik Urai Kemacetan Perkotaan
 
-**Adaptive Multi-Agent Traffic Control System Based on SUMO & TraCI Simulation**
+KATUP adalah prototipe simulasi lalu lintas dari Kelompok 03 Rekayasa Perangkat Lunak 01, Teknik Komputer Universitas Indonesia. Sistem membandingkan lampu dengan jadwal tetap dan kendali adaptif di jaringan enam simpang dengan penyempitan dua menjadi satu lajur.
 
-Proyek Rekayasa Perangkat Lunak (*Software Engineering - 01*), Program Studi Teknik Komputer, Departemen Teknik Elektro, Fakultas Teknik Universitas Indonesia (2026).
+- [Demo web](https://katup.pages.dev/)
+- [Laporan final](KATUP_Report.pdf)
+- [Hasil pengujian](KATUP_Testing_Results.pdf)
+- [MoU evaluasi bersama perwakilan pengendara](MoU_KATUP.pdf)
+- [User manual](KATUP_User_Manual.pdf)
 
-- **Dosen Pengampu:** Prof. Dr. Ir. Riri Fitri Sari, M.M., M.Sc.
-- **Live Web Dashboard Demo:** [https://katup.pages.dev](https://katup.pages.dev)
-- **Laporan Final (Bab 1–5):** [KATUP_Report.pdf](KATUP_Report.pdf)
-- **Dokumen MoU Pengguna:** [MoU_KATUP.pdf](MoU_KATUP.pdf)
+## Pembagian tugas
 
----
+| Anggota | Peran |
+| --- | --- |
+| Muhamad Rifqi Fadil Itsnain | Jaringan SUMO, skenario, koneksi TraCI, koordinasi Jira dan laporan |
+| Muhammad Hashif Jade | Agen Pengamat dan Agen Katup |
+| Zulfahmi Fajri | Agen Rute, Virtual VMS, dashboard, integrasi dan pengujian |
 
-## Tim Pengembang (Group 03)
+## Cara kerja
 
-| Nama | NPM | Peran Utama |
-| :--- | :---: | :--- |
-| **Muhamad Rifqi Fadil Itsnain** | `2406355306` | Project & Simulation Lead (SUMO Road Network, TraCI Socket, Jira & Report) |
-| **Muhammad Hashif Jade** | `2406396786` | Observation Agent & Valve Agent Developer (Queue Monitor & Signal Control) |
-| **Zulfahmi Fajri** | `2406345425` | Route Agent, Virtual VMS & Simulation Testing Developer |
+Setiap detik simulasi, Python membaca kondisi SUMO melalui TraCI. Pengamat menandai risiko saat antrean hilir mencapai 55% panjang ruas atau antrean pendekat Barat mencapai 180 m. Status kembali adaptif setelah antrean hilir di bawah 20% dan antrean Barat di bawah 70 m selama 15 detik simulasi berturut-turut.
 
----
+Katup menyesuaikan lampu dengan batas hijau minimum 10 detik untuk pendekat Barat dan 12 detik untuk pendekat Utara–Selatan, serta mempertahankan fase kuning dan semua-merah. Rute memeriksa tiga alternatif sebelum J1 berdasarkan kapasitas dan perkiraan waktu tempuh, lalu menandai kendaraan yang dialihkan. FastAPI membaca hasil dan menyiarkan telemetri melalui WebSocket ke dashboard.
 
-## Arsitektur 3 Agen Cerdas (`katup_controller.py`)
+## Hasil pengujian
 
-KATUP bekerja dalam siklus kontrol *closed-loop* setiap `1.0` detik melalui jembatan **TraCI** antara **Python** dan **Eclipse SUMO**:
+SUMO 1.18.0 menjalankan Baseline dan KATUP masing-masing dengan seed 42, 101, 2024, dan 777. Setiap run berdurasi 1.800 detik dengan 1.590 kendaraan terjadwal dan arus jalan utama tetap 1.500 kendaraan/jam.
 
-1. **`AgenPengamat` (Observation Agent):** Membaca jumlah kendaraan, panjang antrean, dan kecepatan rata-rata pada ruas menjelang penyempitan (`edge_pre_bottle`) serta memicu status risiko ketika kepadatan >= 60% (atau kecepatan rendah) dan memakai aturan *hysteresis* 2 siklus aman untuk pemulihan.
-2. **`AgenKatup` (Valve Agent):** Memangkas durasi lampu hijau arah barat di persimpangan hulu (`titik_urai` / J1) dengan batas aman minimal `10` detik hijau agar arus masuk ke ruas padat terkendali.
-3. **`AgenRute` (Route Agent):** Mengalihkan sebagian kendaraan secara adaptif ke jalur alternatif *Northern Bypass* (`edge_W2J -> edge_J2N -> edge_alt_1 -> edge_alt_2 -> edge_post_merge`) dan menandainya dengan warna hijau terang pada simulasi.
+| Rata-rata empat seed | Baseline | KATUP |
+| --- | ---: | ---: |
+| Perjalanan selesai | 850,25 | 1.356 |
+| Waktu tunggu perjalanan selesai | 60,00 detik | 29,24 detik |
+| Waktu tempuh perjalanan selesai | 219,80 detik | 161,06 detik |
+| Spillback | 709,5 detik | 0 detik |
+| Simpang J1 terhalang | 418,5 detik | 0 detik |
 
----
+Keempat pasangan uji mencatat nol tabrakan dan nol teleport. Dashboard memakai benchmark seed 42, sedangkan laporan merangkum empat seed. Hasil ini berlaku untuk skenario simulasi yang diuji.
 
-## Ringkasan Hasil Evaluasi (Bab 5 — Rata-rata 4 Seed)
+## Menjalankan lokal
 
-Pengujian berpasangan dilakukan pada skenario identik (`1,590` kendaraan selama `1,800` detik / 30 menit di 4 random seed: `42, 101, 2024, 777`) tanpa KATUP (*Baseline*) vs. dengan KATUP:
+Pasang Eclipse SUMO dan Python 3 dengan TraCI. Berikut contoh untuk Ubuntu. Sesuaikan lokasi SUMO pada instalasi lain dan gunakan desktop grafis untuk opsi GUI.
 
-| Metrik Evaluasi (Rata-rata 4 Seed) | Baseline (No KATUP) | Dengan KATUP | Perubahan |
-| :--- | :---: | :---: | :---: |
-| **Completed Trips** | 562.8 kendaraan | 902.0 kendaraan | **+60.3%** |
-| **Average Waiting Time** | 57.9 detik | 34.4 detik | **-40.6%** |
-| **Average Travel Time** | 215.7 detik | 166.5 detik | **-22.8%** |
-| **Total Vehicle Hours Delay** | 32.1 jam | 14.5 jam | **-54.9%** |
-| **Bottleneck Spillback Duration** | 1,032.5 detik | **0.0 detik** | **-100% (Hilang)** |
-| **Blocked Intersection J1 Time** | 875.0 detik | **0.0 detik** | **-100% (Hilang)** |
-
-- **Functional & Safety Tests:** **10 / 10 PASS** (`TC-01` s.d. `TC-10`), `1,590` kendaraan terjaga utuh, `0` tabrakan, dan `0` teleportasi.
-- **Web Dashboard Tests:** **6 / 6 PASS** (`0.85s` loading time, `1 Hz` WebSocket live telemetry, kontrol Start/Stop `0.1s`).
-
----
-
-## Struktur Repositori
-
-| Path | Deskripsi |
-| :--- | :--- |
-| [`katup_controller.py`](katup_controller.py) | Implementasi utama 3 agen (`AgenPengamat`, `AgenKatup`, `AgenRute`) dan loop TraCI. |
-| [`katup_scenario.py`](katup_scenario.py) | Generator skenario galian berat (`scenarios/galian_berat`) untuk pengujian berpasangan & live web. |
-| [`progress_tahapan/`](progress_tahapan/) | Evolusi bertahap kode dari Stage 1 (`01_simpang_dasar`) hingga Stage 5 (`05_visual_urban_enhancements` dengan `build_network.py`, `.net.xml`, `.rou.xml`, `.poly.xml`, `.sumocfg`). |
-| [`scenarios/galian_berat/`](scenarios/galian_berat/) | Skenario uji stress test (`network.net.xml`, `demand.rou.xml`, `detectors.add.xml`, `simulation.sumocfg`). |
-| [`tests/evaluate_scenarios.py`](tests/evaluate_scenarios.py) | Skrip pengujian otomatis multi-seed untuk membandingkan Baseline vs. KATUP. |
-| [`deploy/`](deploy/) | Backend FastAPI + WebSocket (`server.py`, `run_controller.py`), aset web dashboard, dan skrip deployment VPS ([`deploy/README.md`](deploy/README.md)). |
-| [`KATUP_Report.pdf`](KATUP_Report.pdf) | Laporan final lengkap (Bab 1–5). |
-| [`MoU_KATUP.pdf`](MoU_KATUP.pdf) | Nota Kesepahaman uji kegunaan bersama perwakilan pengendara mobil (`No. 003/MoU-KATUP/FTUI-PENGENDARA/X/2026`). |
-
----
-
-## Cara Menjalankan Simulasi
-
-Pastikan **Python 3.12+** dan **Eclipse SUMO 1.20+** (dengan environment variable `SUMO_HOME`) sudah terpasang.
-
-### 1. Menjalankan Simulasi KATUP (Dengan SUMO-GUI)
-```powershell
-python katup_controller.py
+```bash
+export SUMO_HOME=/usr/share/sumo
+python3 katup_controller.py
+python3 katup_controller.py baseline
+python3 katup_controller.py --nogui
+python3 tests/evaluate_scenarios.py --seeds 42 101 2024 777 --output out_eval
 ```
 
-### 2. Menjalankan Mode Baseline Tanpa KATUP (Komparasi)
-```powershell
-python katup_controller.py baseline
-```
-*(Tambahkan `--nogui` di belakang perintah jika ingin menjalankan tanpa tampilan GUI.)*
+`katup_scenario.py` membangun skenario di `scenarios/galian_berat/`. Versi pengembangan awal tersimpan di `progress_tahapan/`. Kode dashboard, backend, dan skrip penyebaran ada di `deploy/`.
 
-### 3. Membuka Peta Simulasi di SUMO-GUI Secara Manual
-Untuk skenario galian utama:
-```powershell
-sumo-gui -c scenarios/galian_berat/simulation.sumocfg
-```
-Atau untuk koridor visual urban Stage 5 (kanal sungai, taman kota, gedung 2D):
-```powershell
-cd progress_tahapan/05_visual_urban_enhancements
-sumo-gui -c katup.sumocfg
-```
-
-### 4. Menjalankan Evaluasi Multi-Seed Otomatis
-```powershell
-python tests/evaluate_scenarios.py --seeds 42 101 2024 777 --output out_eval
-```
-
-### 5. Web Dashboard & Deployment VPS
-Panduan menjalankan backend FastAPI/WebSocket dan web dashboard tersedia pada [deploy/README.md](deploy/README.md) serta detail metrik skenario pada [scenarios/galian_berat/README.md](scenarios/galian_berat/README.md).
+Preview web dapat dijalankan lewat `deploy/new-preview.sh` dengan `KATUP_PYTHON` mengarah ke Python yang sudah memasang `deploy/public-requirements.txt`. Untuk membuat bundel Cloudflare Pages, jalankan `python3 deploy/build-pages-zip.py --api-base URL_BACKEND_HTTPS` dengan alamat backend yang aktif. Workflow deployment yang ada mengambil branch `deploy/katup-vps`.
