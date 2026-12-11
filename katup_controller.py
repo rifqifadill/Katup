@@ -78,7 +78,7 @@ class AgenKatup:
         self.mode = 'ADAPTIVE'
         self.last_phase = -1
         self.phase_started = 0
-        self.last_action = 'Memantau antrean dua arah'
+        self.last_action = 'Monitoring upstream and cross-street queues'
 
     def apply_control(self, is_high_risk, can_return_to_normal):
         if is_high_risk:
@@ -96,12 +96,12 @@ class AgenKatup:
                  + traci.edge.getLastStepHaltingNumber('edge_S2J'))
         if phase == 0 and elapsed >= 12 and (cross == 0 or (elapsed >= 30 and west > 0)):
             traci.trafficlight.setPhase(self.tls_id, 1)
-            self.last_action = 'Melayani arus barat setelah antrean silang terlayani'
+            self.last_action = 'Serving West approach after cross-street gap-out'
         elif phase == 3 and elapsed >= 10:
             downstream_full = queue_length('pre') > 0.75 * traci.lane.getLength('edge_pre_bottle_0')
             if west == 0 or (elapsed >= 30 and cross > 0) or downstream_full:
                 traci.trafficlight.setPhase(self.tls_id, 4)
-                self.last_action = 'Menahan arus masuk galian' if downstream_full else 'Melayani arus silang'
+                self.last_action = 'Throttling West green to protect bottleneck' if downstream_full else 'Switching to cross-street phase'
 
 
 class AgenRute:
@@ -113,7 +113,7 @@ class AgenRute:
             ['edge_W_far2W', 'edge_W2NW', 'edge_NW2N', 'edge_alt_1', 'edge_alt2NE_east', 'edge_NE_east2E', 'edge_E2CBD'],
             ['edge_W_far2W', 'edge_W2SW', 'edge_SW2S', 'edge_S2SE', 'edge_SE2E', 'edge_E2CBD'],
         ]
-        self.route_names = ['Utara', 'Boulevard timur', 'Selatan']
+        self.route_names = ['North Bypass', 'East Boulevard', 'South Bypass']
         if inbound_edge != EDGE_DECISION and bypass_route:
             self.paths = [list(bypass_route)]
             self.route_names = ['Bypass']
@@ -181,7 +181,7 @@ class AgenRute:
                 traci.vehicle.setColor(vehicle, (0, 255, 0, 255))
             except traci.exceptions.TraCIException:
                 self.failed_reroutes += 1
-                LOG.exception('Pengalihan gagal untuk %s', vehicle)
+                LOG.exception('Reroute failed for %s', vehicle)
                 continue
             self.credit -= 1
             self.reroute_counter += 1
@@ -262,9 +262,9 @@ def run_simulation(enable_katup=True, use_gui=True, on_step=None):
             if on_step is not None:
                 on_step(step, metrics, valve, route, recorder)
             if step % 60 == 0:
-                print(f'{step}s | antrean hilir {metrics["queue_m"]:.0f}m | '
-                      f'hulu {metrics["upstream_queue_m"]:.0f}m | '
-                      f'tiba {recorder.arrived} | alih rute {route.reroute_counter}', flush=True)
+                print(f'{step}s | downstream queue {metrics["queue_m"]:.0f}m | '
+                      f'upstream {metrics["upstream_queue_m"]:.0f}m | '
+                      f'arrived {recorder.arrived} | diverted {route.reroute_counter}', flush=True)
         return recorder.summary()
     finally:
         traci.close()

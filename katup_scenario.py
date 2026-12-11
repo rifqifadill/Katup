@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parent
 SOURCE_DIR = ROOT / 'progress_tahapan/05_visual_urban_enhancements'
 CASE_DIR = ROOT / 'scenarios/galian_berat'
-CASE_NAME = 'Galian berat · arus utama 1.500 kendaraan/jam'
+CASE_NAME = 'Heavy Bottleneck · 1,500 veh/h inbound (2 → 1 lane)'
 DURATION = 1800
 DETECTOR_EDGES = {
     'pre': 'edge_pre_bottle',
@@ -84,8 +84,8 @@ def case_metadata():
         'main_demand_per_hour': 1500, 'total_demand_per_hour': 3180,
         'bottleneck_speed_kmh': 5.004, 'bottleneck_length_m': 142.0,
         'baseline_signal': {'cycle_s': 90, 'green_s': 40, 'yellow_s': 3, 'red_s': 47, 'all_red_s': 2},
-        'assumption': 'Pengemudi di arus menuju galian dapat masuk kotak simpang saat hilir padat. Berlaku sama pada kedua mode.',
-        'routing': 'Pengalihan 70–90% kandidat yang memenuhi syarat, dengan biaya perjalanan dan kapasitas jalur diperiksa.',
+        'assumption': 'Identical demand and road geometry in both modes; drivers may enter Junction J1 when downstream is congested so spillback risk is tested fairly.',
+        'routing': 'Capacity-aware early rerouting via North Bypass, East Boulevard, and South Bypass while preserving each vehicle destination.',
     }
 
 

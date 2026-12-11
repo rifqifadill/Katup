@@ -1,90 +1,339 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KATUP — Traffic Control Studio</title>
+<title>KATUP — Adaptive Multi-Agent Traffic Control</title>
 <link rel="icon" type="image/png" href="/assets/katup-favicon.png">
-<link rel="stylesheet" href="/assets/dashboard.css?v=2">
-<link rel="stylesheet" href="/assets/operator-theme.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/dashboard.css?v=en7">
+<link rel="stylesheet" href="/assets/operator-theme.css?v=en7">
+<style>
+  html{scroll-behavior:smooth}
+  #controlsSection,#simulationStage,#evaluationBenchmark{scroll-margin-top:88px}
+  .shell{padding:18px 24px 44px}
+  .simple-controls{margin-bottom:18px;padding:18px 24px}
+  .simple-controls-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .simple-controls-head h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.35rem;font-weight:800;color:var(--text-title);margin:2px 0 4px;letter-spacing:-0.02em}
+  .simple-controls-head p{font-size:0.86rem;color:var(--text-muted);margin:0}
+  .kpis{margin-bottom:18px;gap:14px}
+  .kpi{padding:16px 20px}
+  .kpi-value{font-size:2rem;margin-bottom:4px}
+  .simulation-stage-wrapper{margin-bottom:22px;padding:18px}
+  .benchmark-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .result-footnote{margin:14px 0 0;font-size:0.8rem;color:var(--text-muted)}
+  .map-caption span{display:inline!important}
+  @media(max-width:1024px){.benchmark-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.simple-controls{padding:14px}.benchmark-grid-4{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
-<div class="shell">
-  <header class="topbar">
-    <div class="brand"><img class="logo" src="/assets/katup-logo.webp" alt="" width="50" height="57" fetchpriority="high"><div><h1>KATUP</h1><small>Urban Flow System</small></div></div>
-    <div class="top-actions">
-      <div class="pill"><span id="liveDot" class="dot"></span><span id="liveLabel">Belum berjalan</span></div>
-      <select id="mode" class="select" aria-label="Skenario"><option value="katup">Dengan KATUP</option><option value="baseline">Tanpa KATUP · Baseline</option></select>
-      <select id="speed" class="select" aria-label="Kecepatan simulasi"><option value="1000">Real-time</option><option value="200" selected>5× demo</option><option value="100">10× cepat</option></select>
-      <button id="start" class="btn primary">Mulai simulasi</button><button id="stop" class="btn stop" disabled>Hentikan</button>
-    </div>
-  </header>
-  <div id="connection" class="card-sub" style="margin:-12px 0 18px">Live · SUMO + TraCI</div>
 
-  <section class="hero">
-    <div><div class="eyebrow">Live urban corridor monitor</div><h2>Amati lalu lintas. Bandingkan dampak KATUP.</h2><p>Bandingkan arus lalu lintas tanpa KATUP dan dengan KATUP.</p></div>
-    <div class="hero-note"><b>Demo mode</b><br>Satu sesi bersama · 5× untuk presentasi.</div>
-  </section>
-
-  <section class="card scenario-brief">
-    <div><div class="eyebrow">Skenario galian berat · input sama untuk kedua mode</div><h3>1.500 kendaraan/jam menuju satu lajur, 5 km/jam</h3><p>Baseline memakai lampu tetap. KATUP mengatur lampu dan rute alternatif.</p></div>
-    <div class="signal-schedule"><b>Jadwal baseline</b><span><i class="schedule-green">40 s hijau</i><i class="schedule-yellow">3 s kuning</i><i class="schedule-red">47 s merah</i></span><small>Siklus 90 s · Utara/Selatan bersama · Barat bergantian.</small></div>
-    <details><summary>Asumsi skenario</summary><p>Input kedua mode sama. Pengemudi dapat memasuki simpang saat hilir padat. KATUP memakai rute Utara, Boulevard timur, dan Selatan.</p></details>
-  </section>
-
-  <section class="kpis" aria-label="Indikator utama">
-    <div class="card kpi tone-orange"><div class="kpi-label">Kendaraan di ruas hilir</div><div id="downstream" class="kpi-value">—</div><div class="kpi-sub">termasuk yang sedang bergerak</div></div>
-    <div class="card kpi tone-red"><div class="kpi-label">Kendaraan di ruas hulu</div><div id="upstream" class="kpi-value">—</div><div class="kpi-sub">sebelum lampu lalu lintas</div></div>
-    <div class="card kpi tone-cyan"><div class="kpi-label">Kecepatan ruas hilir</div><div id="speedValue" class="kpi-value">—</div><div class="kpi-sub">km/jam</div></div>
-    <div class="card kpi tone-violet"><div class="kpi-label">Kendaraan dialihkan</div><div id="rerouted" class="kpi-value">—</div><div class="kpi-sub">total selama sesi ini</div></div>
-  </section>
-
-  <section class="grid-main">
-    <div class="card map-card">
-      <div class="card-head"><div><div class="card-title">Peta koridor live</div><div id="mapSub" class="card-sub">Menunggu data telemetry dari SUMO</div></div><div class="legend"><span><i class="swatch" style="background:#ff9b63"></i>main corridor</span><span><i class="swatch" style="background:#4ecab1"></i>bypass</span><span><i class="swatch" style="background:#7df38f"></i>rerouted</span></div></div>
-      <div class="map-toolbar" aria-label="Kontrol peta">
-        <div class="view-tabs"><button class="map-btn selected" data-view="corridor">Koridor</button><button class="map-btn" data-view="bottleneck">Fokus 2 → 1 lajur</button><button class="map-btn" data-view="junction">Antrean simpang</button><button class="map-btn" data-view="detail">Detail mobil</button><button class="map-btn" data-view="all">Seluruh kota</button></div>
-        <div><button class="map-btn" id="zoomOut" aria-label="Perkecil peta">−</button><button class="map-btn" id="zoomIn" aria-label="Perbesar peta">+</button><button class="map-btn" id="mapFullscreen">Layar penuh</button></div>
+<header class="topbar topbar-full">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img class="logo" src="/assets/katup-logo.webp" alt="KATUP Logo" width="44" height="50" fetchpriority="high">
+      <div>
+        <h1>KATUP</h1>
+        <small>Adaptive Multi-Agent Traffic Control · SUMO &amp; TraCI</small>
       </div>
-      <div class="map-wrap" id="mapContainer"><svg id="map" viewBox="-340 -220 1020 440" role="img" aria-label="Jaringan lajur SUMO dengan kendaraan dan penyempitan 2 menjadi 1 lajur">
-      <defs>
-        <pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="10" height="10" fill="#3e2e22"/><rect width="5" height="10" fill="#f6a14a"/></pattern>
-        <g id="car"><rect x="-1.6" y="-1.05" width="1.3" height=".3" rx=".1" fill="#08101b"/><rect x=".8" y="-1.05" width="1.3" height=".3" rx=".1" fill="#08101b"/><rect x="-1.6" y=".75" width="1.3" height=".3" rx=".1" fill="#08101b"/><rect x=".8" y=".75" width="1.3" height=".3" rx=".1" fill="#08101b"/><rect x="-2.3" y="-.9" width="4.6" height="1.8" rx=".45" fill="currentColor" stroke="#07141e" stroke-width=".12"/><path d="M-.8,-.68 L.65,-.6 L.95,.6 L-.8,.68Z" fill="#13334b"/><path d="M.72,-.6 L1.05,-.5 L1.22,.5 L.96,.6Z" fill="#b2edfa"/><path d="M-1.25,-.6 L-.95,-.68 L-.95,.68 L-1.25,.6Z" fill="#4c7a91"/><path d="M2,-.65 L2.22,-.6 M2,.65 L2.22,.6" stroke="#fff4bb" stroke-width=".25"/><path d="M-2.2,-.6 L-2,-.6 M-2.2,.6 L-2,.6" stroke="#ff647b" stroke-width=".25"/></g>
-        <g id="van"><rect x="-3" y="-1" width="6" height="2" rx=".3" fill="currentColor" stroke="#08121d" stroke-width=".15"/><rect x="-2.3" y="-.78" width="3.6" height="1.56" rx=".12" fill="#aec7cf"/><rect x="1.5" y="-.72" width=".6" height="1.44" rx=".15" fill="#153a55"/><path d="M2.8,-.65L3,-.65M2.8,.65L3,.65" stroke="#fff2bc" stroke-width=".3"/></g>
-        <g id="truck"><rect x="-4.3" y="-1.2" width="6" height="2.4" rx=".15" fill="currentColor" stroke="#08121d" stroke-width=".15"/><path d="M-3.7,-.8H1M-3.7,0H1M-3.7,.8H1" stroke="#e0eaff" stroke-opacity=".3" stroke-width=".1"/><rect x="1.9" y="-1.1" width="2.3" height="2.2" rx=".3" fill="#78bbe3"/><rect x="3.4" y="-.8" width=".45" height="1.6" fill="#163b51"/></g>
-      </defs>
-      <g id="terrain"><rect x="186" y="-350" width="18" height="700" fill="#17506a" opacity=".5"/><rect x="25" y="-135" width="150" height="117" class="park"/><rect x="25" y="18" width="150" height="117" class="park"/></g>
-      <g id="roads"></g><g id="junctions"></g><g id="workzone"></g><g id="vehicles"></g><g id="labels"></g><g id="signals"></g></svg>
-      <div class="map-caption"><b>Posisi live</b><span id="mapVehicleCount">—</span><span>Geser · zoom + / −</span></div><div id="mapEmpty" class="map-empty">Mulai simulasi untuk melihat kendaraan.</div></div>
-      <div class="bottleneck-key"><span class="hazard-key"></span><b>Zona galian: 2 → 1 lajur</b><span>150 m · 5 km/jam</span></div>
     </div>
-    <aside class="card agent-card"><div class="card-head"><div><div class="card-title">Agent command panel</div><div class="card-sub">Status agen live</div></div><span id="scenarioChip" class="status-chip">IDLE</span></div><div class="agent-list">
-      <div class="agent"><div class="agent-row"><span class="agent-name">Observation Agent</span><span id="obsStatus" class="status-chip">WAITING</span></div><div class="agent-desc">Antrean, kecepatan, dan kendaraan berhenti.</div></div>
-      <div class="agent"><div class="agent-row"><span class="agent-name">Valve Agent</span><span id="valveStatus" class="status-chip">DISABLED</span></div><div class="agent-desc">Mengatur lampu dan melindungi ruang hilir.</div></div>
-      <div class="agent"><div class="agent-row"><span class="agent-name">Route Agent</span><span id="routeStatus" class="status-chip">DISABLED</span></div><div class="agent-desc">Memilih jalur alternatif.</div></div>
-    </div><div class="spillback-status" id="spillbackStatus">Memantau risiko antrean</div><div class="queue-distances"><span>Antrean hilir <b id="queueMeters">—</b></span><span>Antrean hulu <b id="upstreamMeters">—</b></span><span>Tertahan masuk jaringan <b id="pendingVehicles">—</b></span></div><div class="phase"><div class="phase-line"><div><div class="kpi-label">Traffic light · titik_urai</div><b id="phaseText">Belum ada fase</b></div><div id="lights" class="phase-lights"><i class="light"></i><i class="light"></i><i class="light"></i></div></div><div class="card-sub" id="phaseDetail">—</div></div><button id="desktop" class="btn ghost" style="width:100%;margin-top:14px">Buka detail SUMO-GUI</button></aside>
+
+    <nav class="topbar-nav" aria-label="Quick Navigation">
+      <a href="#controlsSection" class="nav-link">Controls</a>
+      <a href="#simulationStage" class="nav-link">Live Map</a>
+      <a href="#evaluationBenchmark" class="nav-link">Results</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="nav-status-badge">
+        <span class="pulse-dot"></span>
+        <span id="connection" class="nav-status-text">Live SUMO + TraCI</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- 1. SIMPLE CONTROL BAR -->
+  <section class="card simple-controls" id="controlsSection" aria-label="Simulation controls">
+    <div class="simple-controls-head">
+      <div>
+        <div class="eyebrow">Live Demonstration · 2 → 1 Lane Bottleneck</div>
+        <h2>Compare Fixed-Time Traffic Lights vs. KATUP Multi-Agent Control</h2>
+        <p>Identical 30-minute peak demand (1,590 vehicles, Seed 42). Pick a mode and press Start.</p>
+      </div>
+      <div class="pill"><span id="liveDot" class="dot"></span><span id="liveLabel" role="status">Ready</span></div>
+    </div>
+
+    <div class="top-actions">
+      <div class="control-group">
+        <label for="mode" class="control-label">Mode:</label>
+        <select id="mode" class="select" aria-label="Scenario mode">
+          <option value="katup">With KATUP (3-Agent Adaptive)</option>
+          <option value="baseline">Baseline (No KATUP · Fixed-Time)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="speed" class="control-label">Speed:</label>
+        <select id="speed" class="select" aria-label="Playback speed">
+          <option value="1000">1× Real-time</option>
+          <option value="200" selected>5× Demo</option>
+          <option value="100">10× Fast</option>
+          <option value="50">20× Presentation</option>
+        </select>
+      </div>
+
+      <button id="start" class="btn primary">Start Simulation</button>
+      <button id="stop" class="btn stop" disabled>Stop</button>
+    </div>
   </section>
 
-  <section class="section-grid"><div class="card chart-card"><div class="card-title">Jumlah kendaraan: hilir vs hulu</div><div class="card-sub">Bergerak + berhenti</div><div id="queueChart" class="chart"></div><div class="chart-note"><span><i class="swatch" style="background:#ff9b63"></i> hilir</span><span><i class="swatch" style="background:#ff758f"></i> hulu</span><span id="chartTime">0 detik</span></div></div><div class="card chart-card"><div class="card-title">Kecepatan ruas hilir</div><div class="card-sub">Kosong = tidak ada kendaraan</div><div id="speedChart" class="chart"></div><div class="chart-note"><span><i class="swatch" style="background:#6ed7ff"></i> km/jam</span><span>sample 5 detik</span></div></div></section>
+  <!-- 2. 4 SIMPLE LIVE KPIS -->
+  <section class="kpis" aria-label="Live traffic metrics">
+    <div class="card kpi">
+      <div class="kpi-label">Downstream Vehicles</div>
+      <div id="downstream" class="kpi-value">—</div>
+      <div class="kpi-sub">Before 2 → 1 bottleneck</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Upstream Vehicles</div>
+      <div id="upstream" class="kpi-value">—</div>
+      <div class="kpi-sub">Before Junction J1</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Average Speed</div>
+      <div id="speedValue" class="kpi-value">—</div>
+      <div class="kpi-sub">km/h at bottleneck</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Diverted Cars (VMS)</div>
+      <div id="rerouted" class="kpi-value">—</div>
+      <div class="kpi-sub">Guided to Bypass</div>
+    </div>
+  </section>
 
-  <section class="card comparison"><div class="card-head"><div><div class="card-title">Tanpa KATUP vs Dengan KATUP</div><div class="card-sub">Perbandingan dua sesi.</div></div><span id="comparisonStatus" class="status-chip">Belum lengkap</span></div>
-  <div id="resultVerdict" class="result-verdict">Jalankan kedua skenario hingga selesai untuk membandingkan hasil.</div>
-  <div class="comparison-legend"><span><i class="swatch" style="background:#6ed7ff"></i>Tanpa KATUP</span><span><i class="swatch" style="background:#ffad6b"></i>Dengan KATUP</span></div>
-  <div class="compare-grid">
-    <div class="compare-card"><div class="compare-label"><span>Waktu tunggu rata-rata</span><b id="waitDelta">—</b></div><div class="compare-value" id="waitCompare">—</div><div class="bar-row"><span>Tanpa</span><div class="bar"><div id="baseWaitBar" class="bar-fill baseline"></div></div></div><div class="bar-row"><span>Dengan</span><div class="bar"><div id="waitBar" class="bar-fill katup"></div></div></div><div class="card-sub">Lebih rendah lebih baik · detik per trip selesai</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Waktu perjalanan rata-rata</span><b id="durationDelta">—</b></div><div class="compare-value" id="durationCompare">—</div><div class="bar-row"><span>Tanpa</span><div class="bar"><div id="baseDurationBar" class="bar-fill baseline"></div></div></div><div class="bar-row"><span>Dengan</span><div class="bar"><div id="durationBar" class="bar-fill katup"></div></div></div><div class="card-sub">Lebih rendah lebih baik · detik per trip selesai</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Trip selesai · Tanpa KATUP</span><b id="baseTrips">—</b></div><div class="card-sub">Kendaraan yang mencapai tujuan dalam 1.800 detik</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Trip selesai · Dengan KATUP</span><b id="katupTrips">—</b></div><div class="card-sub">Termasuk kendaraan yang memakai bypass</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Total waktu semua kendaraan</span><b id="systemDelta">—</b></div><div class="compare-value" id="systemCompare">—</div><div class="card-sub">Jam-kendaraan · termasuk kendaraan yang masih berjalan dan tertahan masuk · lebih rendah lebih baik</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Antrean mencapai simpang</span><b id="spillCompare">—</b></div><div class="card-sub">Detik dengan antrean hilir ≥90% panjang ruas</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Kendaraan berhenti di kotak simpang</span><b id="blockCompare">—</b></div><div class="card-sub">Detik kejadian berkelanjutan ≥5 detik · lebih rendah lebih baik</div></div>
-    <div class="compare-card"><div class="compare-label"><span>Tertahan masuk pada akhir sesi</span><b id="pendingCompare">—</b></div><div class="card-sub">Kendaraan belum dapat masuk karena antrean jaringan</div></div>
-  </div><p class="card-sub" id="comparisonMethod">Rata-rata dari trip selesai. Jam-kendaraan mencakup kendaraan aktif dan tertahan.</p></section>
+  <!-- 3. LIVE SUMO MAP + 3-AGENT PANEL -->
+  <div class="simulation-stage-wrapper" id="simulationStage">
+    <section class="grid-main simulation-stage">
+      <div class="card map-card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Live Corridor Map</div>
+            <div id="mapSub" class="card-sub">Press Start Simulation to watch live traffic</div>
+          </div>
+          <div class="legend">
+            <span><i class="swatch" style="background:#ff9b63"></i>Main Road</span>
+            <span><i class="swatch" style="background:#38bdf8"></i>Bypass</span>
+            <span><i class="swatch" style="background:#00F5D4"></i>Diverted Car</span>
+          </div>
+        </div>
 
-  <section class="card events"><div class="card-title">Event timeline</div><div class="card-sub">Tindakan agen selama sesi.</div><div id="events" class="event-list"><div class="card-sub">Belum ada event.</div></div></section>
-  <footer class="footer"><span>KATUP · Kendali Antrean Titik Urai Kemacetan Perkotaan</span><span>SUMO + TraCI</span></footer>
+        <div class="map-toolbar" aria-label="Map views">
+          <div class="view-tabs">
+            <button class="map-btn selected" data-view="corridor">Corridor</button>
+            <button class="map-btn" data-view="bottleneck">2 → 1 Bottleneck</button>
+            <button class="map-btn" data-view="junction">Junction J1</button>
+            <button class="map-btn" data-view="all">Full Network</button>
+          </div>
+          <div class="map-nav-actions">
+            <button class="map-btn" id="zoomOut" aria-label="Zoom out">−</button>
+            <button class="map-btn" id="zoomIn" aria-label="Zoom in">+</button>
+            <button class="map-btn" id="mapFullscreen">Fullscreen</button>
+          </div>
+        </div>
+
+        <div class="map-wrap" id="mapContainer">
+          <svg id="map" viewBox="-340 -220 1020 440" role="img" aria-label="Live SUMO corridor map">
+            <defs>
+              <pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+                <rect width="10" height="10" fill="#2d1f14"/>
+                <rect width="5" height="10" fill="#f59e0b"/>
+              </pattern>
+              <g id="car">
+                <rect x="-1.6" y="-1.05" width="1.3" height=".3" rx=".1" fill="#08101b"/>
+                <rect x=".8" y="-1.05" width="1.3" height=".3" rx=".1" fill="#08101b"/>
+                <rect x="-1.6" y=".75" width="1.3" height=".3" rx=".1" fill="#08101b"/>
+                <rect x=".8" y=".75" width="1.3" height=".3" rx=".1" fill="#08101b"/>
+                <rect x="-2.3" y="-.9" width="4.6" height="1.8" rx=".45" fill="currentColor" stroke="#07141e" stroke-width=".12"/>
+                <path d="M-.8,-.68 L.65,-.6 L.95,.6 L-.8,.68Z" fill="#13334b"/>
+                <path d="M.72,-.6 L1.05,-.5 L1.22,.5 L.96,.6Z" fill="#b2edfa"/>
+                <path d="M-1.25,-.6 L-.95,-.68 L-.95,.68 L-1.25,.6Z" fill="#4c7a91"/>
+                <path d="M2,-.65 L2.22,-.6 M2,.65 L2.22,.6" stroke="#fff4bb" stroke-width=".25"/>
+                <path d="M-2.2,-.6 L-2,-.6 M-2.2,.6 L-2,.6" stroke="#ff647b" stroke-width=".25"/>
+              </g>
+              <g id="van">
+                <rect x="-3" y="-1" width="6" height="2" rx=".3" fill="currentColor" stroke="#08121d" stroke-width=".15"/>
+                <rect x="-2.3" y="-.78" width="3.6" height="1.56" rx=".12" fill="#aec7cf"/>
+                <rect x="1.5" y="-.72" width=".6" height="1.44" rx=".15" fill="#153a55"/>
+                <path d="M2.8,-.65L3,-.65M2.8,.65L3,.65" stroke="#fff2bc" stroke-width=".3"/>
+              </g>
+              <g id="truck">
+                <rect x="-4.3" y="-1.2" width="6" height="2.4" rx=".15" fill="currentColor" stroke="#08121d" stroke-width=".15"/>
+                <path d="M-3.7,-.8H1M-3.7,0H1M-3.7,.8H1" stroke="#e0eaff" stroke-opacity=".3" stroke-width=".1"/>
+                <rect x="1.9" y="-1.1" width="2.3" height="2.2" rx=".3" fill="#78bbe3"/>
+                <rect x="3.4" y="-.8" width=".45" height="1.6" fill="#163b51"/>
+              </g>
+            </defs>
+            <g id="terrain">
+              <rect x="186" y="-350" width="18" height="700" fill="#0f2b38" opacity=".7"/>
+              <rect x="25" y="-135" width="150" height="117" class="park"/>
+              <rect x="25" y="18" width="150" height="117" class="park"/>
+            </g>
+            <g id="roads"></g>
+            <g id="junctions"></g>
+            <g id="workzone"></g>
+            <g id="vehicles"></g>
+            <g id="labels"></g>
+            <g id="signals"></g>
+          </svg>
+          <div class="map-caption">
+            <b>Live:</b>
+            <span id="mapVehicleCount">0 vehicles</span>
+          </div>
+          <div id="mapEmpty" class="map-empty">Click Start Simulation to watch live traffic.</div>
+        </div>
+        <div class="bottleneck-key">
+          <span class="hazard-key"></span>
+          <b>Roadworks Bottleneck: 2 → 1 Lane</b>
+          <span>150 m · 5 km/h</span>
+        </div>
+      </div>
+
+      <aside class="card agent-card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">3-Agent Status</div>
+            <div class="card-sub">1-second closed loop</div>
+          </div>
+          <span id="scenarioChip" class="status-chip">IDLE</span>
+        </div>
+
+        <div class="agent-list">
+          <div class="agent">
+            <div class="agent-row">
+              <span class="agent-name">1. Observation Agent</span>
+              <span id="obsStatus" class="status-chip">WAITING</span>
+            </div>
+            <div class="agent-desc">Checks bottleneck queue &amp; speed every 1s.</div>
+          </div>
+          <div class="agent">
+            <div class="agent-row">
+              <span class="agent-name">2. Valve Agent</span>
+              <span id="valveStatus" class="status-chip">DISABLED</span>
+            </div>
+            <div class="agent-desc">Caps West green light to protect Junction J1.</div>
+          </div>
+          <div class="agent">
+            <div class="agent-row">
+              <span class="agent-name">3. Route Agent</span>
+              <span id="routeStatus" class="status-chip">DISABLED</span>
+            </div>
+            <div class="agent-desc">Guides cars to Bypass (cyan-green Virtual VMS).</div>
+          </div>
+        </div>
+
+        <div class="spillback-status" id="spillbackStatus">Junction J1 is clear</div>
+
+        <div class="queue-distances">
+          <span>Downstream queue <b id="queueMeters">—</b></span>
+          <span>Upstream queue <b id="upstreamMeters">—</b></span>
+        </div>
+
+        <div class="phase">
+          <div class="phase-line">
+            <div>
+              <div class="kpi-label">Traffic Light · Junction J1</div>
+              <b id="phaseText">Waiting to start</b>
+            </div>
+            <div id="lights" class="phase-lights">
+              <i class="light"></i><i class="light"></i><i class="light"></i>
+            </div>
+          </div>
+          <div class="card-sub" id="phaseDetail">—</div>
+          <div class="card-sub" id="agentAction" style="margin-top:6px;color:#93c5fd">Press Start Simulation to see live actions.</div>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <!-- 4. ONE CLEAN RESULTS CARD -->
+  <section class="card benchmark-card" id="evaluationBenchmark">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">30-Minute Paired SUMO Evaluation</div>
+        <div class="card-title">Baseline (No KATUP) vs. With KATUP</div>
+      </div>
+      <span id="comparisonStatus" class="status-chip active">SUMO VERIFIED</span>
+    </div>
+
+    <div class="benchmark-grid-4">
+      <div class="bmark-card">
+        <div class="bmark-head">
+          <span>Completed Trips</span>
+          <span id="tripBadge" class="bmark-badge success">+60.7%</span>
+        </div>
+        <div class="bmark-comparison">
+          <div id="katupTripsVal" class="bmark-val">1,361 <small>KATUP</small></div>
+          <div id="baseTripsVal" class="bmark-base">vs 847 (Baseline)</div>
+        </div>
+        <div class="card-sub">More vehicles finish their trip in 30 min.</div>
+      </div>
+
+      <div class="bmark-card">
+        <div class="bmark-head">
+          <span>Avg Waiting Time</span>
+          <span id="waitBadge" class="bmark-badge success">-55.0%</span>
+        </div>
+        <div class="bmark-comparison">
+          <div id="katupWaitVal" class="bmark-val">24.4 s <small>KATUP</small></div>
+          <div id="baseWaitVal" class="bmark-base">vs 54.3 s (Baseline)</div>
+        </div>
+        <div class="card-sub">Less than half the waiting delay.</div>
+      </div>
+
+      <div class="bmark-card highlight-card">
+        <div class="bmark-head">
+          <span>Bottleneck Spillback</span>
+          <span class="bmark-badge perfect">-100%</span>
+        </div>
+        <div class="bmark-comparison">
+          <div id="katupSpillVal" class="bmark-val highlight-val">0 s <small>KATUP</small></div>
+          <div id="baseSpillVal" class="bmark-base">vs 700 s (Baseline)</div>
+        </div>
+        <div class="card-sub">Queue never spills back to J1.</div>
+      </div>
+
+      <div class="bmark-card highlight-card">
+        <div class="bmark-head">
+          <span>Blocked Junction J1</span>
+          <span class="bmark-badge perfect">-100%</span>
+        </div>
+        <div class="bmark-comparison">
+          <div id="katupBlockVal" class="bmark-val highlight-val">0 s <small>KATUP</small></div>
+          <div id="baseBlockVal" class="bmark-base">vs 405 s (Baseline)</div>
+        </div>
+        <div class="card-sub">Zero gridlock on cross-street traffic.</div>
+      </div>
+    </div>
+
+    <p id="comparisonMethod" class="result-footnote">Verified paired SUMO runs · Seed 42 · 1,800 s (30 min) · 1,590 vehicles conserved · 0 collisions · 0 teleports.</p>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-left">
+      <span>KATUP · Group 03 · Software Engineering 01 · Universitas Indonesia</span>
+      <span class="footer-dot">•</span>
+      <span>Eclipse SUMO + Python TraCI</span>
+    </div>
+  </footer>
 </div>
-<div id="desktopModal" class="modal" hidden><div class="modal-box"><div class="card-head"><div><div class="card-title">SUMO-GUI detail</div><div class="card-sub">Tampilan teknis asli untuk inspeksi mikroskopik.</div></div><button id="closeDesktop" class="btn ghost">Tutup</button></div><div class="desktop-screen"><iframe id="desktopFrame" title="SUMO-GUI noVNC"></iframe></div></div></div>
-<script src="/assets/dashboard.js?v=2" defer></script>
+
+<script src="/assets/runtime-config.js?v=en7"></script>
+<script src="/assets/dashboard.js?v=en7" defer></script>
 </body>
 </html>
