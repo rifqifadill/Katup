@@ -31,10 +31,13 @@ SUMO 1.18.0 menjalankan Baseline dan KATUP masing-masing dengan seed 42, 101, 20
 | Perjalanan selesai | 850,25 | 1.356 |
 | Waktu tunggu perjalanan selesai | 60,00 detik | 29,24 detik |
 | Waktu tempuh perjalanan selesai | 219,80 detik | 161,06 detik |
+| Total jam kendaraan | 194,38 jam | 86,02 jam |
 | Spillback | 709,5 detik | 0 detik |
 | Simpang J1 terhalang | 418,5 detik | 0 detik |
 
-Keempat pasangan uji mencatat nol tabrakan dan nol teleport. Dashboard memakai benchmark seed 42, sedangkan laporan merangkum empat seed. Hasil ini berlaku untuk skenario simulasi yang diuji.
+Keempat pasangan uji mencatat nol tabrakan dan nol teleport. Total jam kendaraan mencakup waktu kendaraan di dalam jaringan dan saat menunggu masuk. Hasil ini berlaku untuk skenario simulasi yang diuji.
+
+Dashboard menampilkan pasangan seed 42 dengan 847 perjalanan selesai pada Baseline dan 1.361 dengan KATUP. Tabel di atas dan Bab 5 memakai rata-rata empat seed. Ringkasan tiap run tersedia di [hasil uji empat seed](docs/testing/sumo-four-seeds.json).
 
 ## Menjalankan lokal
 
