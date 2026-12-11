@@ -51,6 +51,18 @@ python3 katup_controller.py --nogui
 python3 tests/evaluate_scenarios.py --seeds 42 101 2024 777 --output out_eval
 ```
 
-`katup_scenario.py` membangun skenario di `scenarios/galian_berat/`. Versi pengembangan awal tersimpan di `progress_tahapan/`. Kode dashboard, backend, dan skrip penyebaran ada di `deploy/`.
+## Struktur repositori
 
-Preview web dapat dijalankan lewat `deploy/new-preview.sh` dengan `KATUP_PYTHON` mengarah ke Python yang sudah memasang `deploy/public-requirements.txt`. Untuk membuat bundel Cloudflare Pages, jalankan `python3 deploy/build-pages-zip.py --api-base URL_BACKEND_HTTPS` dengan alamat backend yang aktif. Workflow deployment yang ada mengambil branch `deploy/katup-vps`.
+| Lokasi | Isi |
+| --- | --- |
+| [`katup_controller.py`](katup_controller.py) | Loop TraCI dan logika tiga agen |
+| [`katup_scenario.py`](katup_scenario.py) dan [`scenarios/galian_berat/`](scenarios/galian_berat/) | Generator skenario, jaringan SUMO, arus kendaraan, dan detektor |
+| [`progress_tahapan/`](progress_tahapan/) | Arsip lima tahap pengembangan awal |
+| [`tests/evaluate_scenarios.py`](tests/evaluate_scenarios.py) | Pengujian Baseline dan KATUP dengan seed yang sama |
+| [`deploy/`](deploy/) | Backend FastAPI, runner simulasi, dashboard, dan skrip deployment |
+
+## Menjalankan preview web
+
+Pasang dependensi dari [`deploy/public-requirements.txt`](deploy/public-requirements.txt) di lingkungan Python untuk backend. Dari root repo, jalankan `bash deploy/new-preview.sh` dengan `KATUP_PYTHON` mengarah ke Python tersebut. Preview tersedia di `http://127.0.0.1:19020`. Atur `KATUP_PORT` bila port itu sudah dipakai.
+
+Untuk membuat bundel Cloudflare Pages, jalankan `python3 deploy/build-pages-zip.py --api-base URL_BACKEND_HTTPS` dan isi `URL_BACKEND_HTTPS` dengan alamat backend yang aktif. Workflow deployment yang ada mengambil branch `deploy/katup-vps`.
